@@ -29,15 +29,12 @@ volatile bool callPolice = false;
 bool tooHot = false;
 bool tooHumid = false;
 
-bool warning = false;
-bool previousWarning = false;
-int warningLastReading = LOW;
-int warningState = LOW;
+int warningLastReading = HIGH;
+int warningState = HIGH;
 unsigned long warningDebounceTime = 0;
 
-bool missing = false;
-int missingLastReading = HIGH;
-int missingState = HIGH;
+int missingLastReading = LOW;
+int missingState = LOW;
 unsigned long missingDebounceTime = 0;
 
 void setup() {
@@ -68,68 +65,56 @@ void loop() {
     Serial.println("Keycard scanned!");
     presentId = "";
 
+    // if the keycard has been scanned before the police was called
+    // then reset the countdown
     noInterrupts();
-    seconds = 10;
-    callPolice = false;
-    countdownEnable = warning;
+    if(!callPolice){
+      seconds = 10;
+      countdownEnable = false;
+    }
     interrupts();
-    if(warning) Timer1.restart();
+
+    Serial.println("Countdown was reset!");
   }
 
-  float humi = dht11.readHumidity();
+  float humdity = dht11.readHumidity();
   float tempC = dht11.readTemperature();
-
-  if (isnan(humi) || isnan(tempC)) {
+  if (isnan(humdity) || isnan(tempC)) {
     Serial.println("Failed to read from DHT11 sensor!");
   } else {
     tooHumid = false;
     tooHot = false;
 
-    if(humi > 53) 
+    if(humdity > 53) 
       tooHumid = true;
     if (tempC > 20) 
       tooHot = true;
   }
 
   int warningSensorReading = debounceIR(WARNING_SENSOR, warningLastReading,
-                                warningState, warningDebounceTime);
-  if(warningSensorReading == LOW) 
-    warning = true;
-  else 
-    warning = false;
-  
-  if(warning) {
-    lightItUp(RED_PIN, 255, GREEN_PIN, 0, BLUE_PIN, 0);
-    if(!previousWarning) {
-      noInterrupts();            
-      seconds = 10;
-      countdownEnable = true;
-      interrupts();
-      Timer1.restart();          
-    }
-  }
-  else {
-    lightItUp(RED_PIN, 0, GREEN_PIN, 0, BLUE_PIN, 0);
-    countdownEnable = false;  
-  }
-
-  previousWarning = warning;
-
-  int missingSensorReading = debounceIR(MISSING_SENSOR, missingLastReading,
-                                missingState, missingDebounceTime);
-  if(missingSensorReading == HIGH) 
-    missing = true;
-  else 
-    missing = false;
-
-  if(missing){ 
-    digitalWrite(BUZZER_PIN, HIGH);
-    callPolice = true; // immediately signal police 
+                                  warningState, warningDebounceTime);
+  if(warningSensorReading == LOW) {
+    // if presence is detected
+    lightItUp(RED_PIN, 255, GREEN_PIN, 0, BLUE_PIN, 0);           
+    countdownEnable = true;
   }
   else
-    digitalWrite(BUZZER_PIN, LOW);
+    lightItUp(RED_PIN, 0, GREEN_PIN, 0, BLUE_PIN, 0);
 
-  Serial.println(seconds);
+  if(countdownEnable){
+    Serial.print("Seconds remaining until police is called: ");
+    Serial.println(seconds);
+  }
+    
+
+  int missingSensorReading = debounceIR(MISSING_SENSOR, missingLastReading,
+                                  missingState, missingDebounceTime);
+  if(missingSensorReading == HIGH) 
+    callPolice = true;
+
+  if(callPolice){
+    digitalWrite(BUZZER_PIN, HIGH);
+  }
 
   Wire.beginTransmission(9);
   if(callPolice) Wire.write("STOLEN\n");
@@ -142,6 +127,7 @@ void loop() {
 void readNFC(){
   if(nfc.tagPresent(100)){
     NfcTag tag = nfc.read();
+    tag.print();
     presentId = tag.getUidString();
   }
 }
