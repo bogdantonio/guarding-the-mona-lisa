@@ -5,9 +5,9 @@
 #include <ESP32Servo.h>
 #include "esp_utils.h"
 
-#define RED_PIN 12
-#define GREEN_PIN 13
-#define BLUE_PIN 14
+#define RED_PIN 18
+#define GREEN_PIN 17
+#define BLUE_PIN 16
 
 #define SERVO_PIN 15
 
@@ -53,6 +53,8 @@ void setup() {
   pinMode(RED_PIN, OUTPUT);
   pinMode(GREEN_PIN, OUTPUT);
   pinMode(BLUE_PIN, OUTPUT);
+
+  ledWork(); // to rest the led
 }
 
 void loop() {
@@ -81,7 +83,7 @@ void loop() {
 
   // server logic
   WiFiClient client = HttpServer.available();
-
+ 
   if (client) {
     Serial.println(INFO_NEW_CLIENT);
 
