@@ -24,6 +24,7 @@ String requiredId = "14 86 AB 05";
 String presentId = "None";
 
 volatile int seconds = 10;
+int lastSecond = -1;
 volatile bool countdownEnable = false;
 volatile bool callPolice = false; 
 bool tooHot = false;
@@ -74,7 +75,10 @@ void loop() {
     }
     interrupts();
 
-    Serial.println("Countdown was reset!");
+    if(!callPolice)
+      Serial.println("Countdown was reset!");
+    else
+      Serial.println("Police is already on its way!");
   }
 
   float humdity = dht11.readHumidity();
@@ -102,10 +106,17 @@ void loop() {
     lightItUp(RED_PIN, 0, GREEN_PIN, 0, BLUE_PIN, 0);
 
   if(countdownEnable){
-    Serial.print("Seconds remaining until police is called: ");
-    Serial.println(seconds);
+    noInterrupts();
+    int s = seconds;
+    interrupts();
+    if(s != lastSecond){
+      lastSecond = s;
+      Serial.print("Seconds remaining until police is called: ");
+      Serial.println(s);
+    }
   }
-    
+  else
+    lastSecond = -1;
 
   int missingSensorReading = debounceIR(MISSING_SENSOR, missingLastReading,
                                   missingState, missingDebounceTime);
